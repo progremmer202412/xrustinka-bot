@@ -48,4 +48,41 @@ After deploying your application, you must tell Telegram where to send messages.
 curl -F "url=https://YOUR_DEPLOYED_APP_URL/api/telegram" -F "secret_token=YOUR_SECRET_TOKEN" https://api.telegram.org/bot<YOUR_BOT_TOKEN>/setWebhook
 ```
 
-Your bot is now ready to use!
+---
+
+## Deploying to Netlify
+
+Since Firebase App Hosting requires a billing account, you can use Netlify as an alternative.
+
+### Step 1: Create `netlify.toml` file
+
+Create a new file named `netlify.toml` in the root of your project and paste the following content into it. This file tells Netlify how to build your site.
+
+```toml
+# File: netlify.toml
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Set the Node.js version
+  NODE_VERSION = "20"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+```
+
+### Step 2: Deploy on Netlify
+
+1.  Create an account on [Netlify](https://www.netlify.com/).
+2.  Connect your GitHub/GitLab/Bitbucket account where your code is stored.
+3.  Click "Add new site" -> "Import an existing project".
+4.  Select your repository.
+5.  Netlify should automatically detect the settings from `netlify.toml`.
+6.  **Crucially**, before deploying, go to "Site settings" -> "Build & deploy" -> "Environment" and add your environment variables:
+    - `TELEGRAM_BOT_TOKEN`: Your token from BotFather.
+    - `TELEGRAM_SECRET_TOKEN`: The secret token you created.
+    - `GEMINI_API_KEY`: You will need a Gemini API Key for the AI to work. You can get one from [Google AI Studio](https://aistudio.google.com/app/apikey).
+7.  Click "Deploy site". Netlify will build and deploy your application. Once done, you will get a public URL.
+8.  Use this new URL to set your Telegram webhook as described in Step 4 above.
