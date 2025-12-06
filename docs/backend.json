@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "TelegramUser": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "TelegramUser",
+      "type": "object",
+      "description": "Represents a user interacting with the Telegram bot.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Telegram user."
+        },
+        "telegramId": {
+          "type": "string",
+          "description": "The user's Telegram ID."
+        },
+        "username": {
+          "type": "string",
+          "description": "The user's Telegram username (if available)."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The user's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The user's last name."
+        },
+        "registrationDate": {
+          "type": "string",
+          "description": "The date and time the user registered with the bot.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "telegramId",
+        "firstName"
+      ]
+    },
+    "Promotion": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Promotion",
+      "type": "object",
+      "description": "Represents a promotion or giveaway event.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the promotion."
+        },
+        "promotionCode": {
+          "type": "string",
+          "description": "The unique code that users can enter for the promotion."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "The start date and time of the promotion.",
+          "format": "date-time"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "The end date and time of the promotion.",
+          "format": "date-time"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Indicates whether the promotion is currently active."
+        },
+        "prizeDescription": {
+          "type": "string",
+          "description": "Description of the prize awarded for the promotion."
+        }
+      },
+      "required": [
+        "id",
+        "promotionCode",
+        "startDate",
+        "endDate",
+        "isActive",
+        "prizeDescription"
+      ]
+    },
+    "UserPromotion": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserPromotion",
+      "type": "object",
+      "description": "Represents a user's participation in a specific promotion.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user's participation in the promotion."
+        },
+        "telegramUserId": {
+          "type": "string",
+          "description": "Reference to TelegramUser. (Relationship: TelegramUser 1:N UserPromotion)"
+        },
+        "promotionId": {
+          "type": "string",
+          "description": "Reference to Promotion. (Relationship: Promotion 1:N UserPromotion)"
+        },
+        "entryDate": {
+          "type": "string",
+          "description": "The date and time the user entered the promotion.",
+          "format": "date-time"
+        },
+        "hasWon": {
+          "type": "boolean",
+          "description": "Indicates whether the user has won the promotion."
+        },
+        "winConfirmationDate": {
+          "type": "string",
+          "description": "The date and time the user's win was confirmed (if applicable).",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "telegramUserId",
+        "promotionId",
+        "entryDate",
+        "hasWon"
+      ]
+    },
+    "ConversationHistory": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ConversationHistory",
+      "type": "object",
+      "description": "Stores the history of conversations between the user and the bot.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the conversation entry."
+        },
+        "telegramUserId": {
+          "type": "string",
+          "description": "Reference to TelegramUser. (Relationship: TelegramUser 1:N ConversationHistory)"
+        },
+        "message": {
+          "type": "string",
+          "description": "The message content."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp of the message.",
+          "format": "date-time"
+        },
+        "isUserMessage": {
+          "type": "boolean",
+          "description": "Indicates whether the message was sent by the user or the bot."
+        }
+      },
+      "required": [
+        "id",
+        "telegramUserId",
+        "message",
+        "timestamp",
+        "isUserMessage"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/telegram_users/{telegramUserId}",
+        "definition": {
+          "entityName": "TelegramUser",
+          "schema": {
+            "$ref": "#/backend/entities/TelegramUser"
+          },
+          "description": "Stores Telegram user information. Path-based ownership allows simple security rules based on request.auth.uid == telegramUserId.",
+          "params": [
+            {
+              "name": "telegramUserId",
+              "description": "The unique ID of the Telegram user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/promotions/{promotionId}",
+        "definition": {
+          "entityName": "Promotion",
+          "schema": {
+            "$ref": "#/backend/entities/Promotion"
+          },
+          "description": "Stores promotion details. Access to promotions can be controlled via custom claims if needed.",
+          "params": [
+            {
+              "name": "promotionId",
+              "description": "The unique ID of the promotion."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/user_promotions/{userPromotionId}",
+        "definition": {
+          "entityName": "UserPromotion",
+          "schema": {
+            "$ref": "#/backend/entities/UserPromotion"
+          },
+          "description": "Stores information about user participation in promotions. This structure facilitates querying promotions by user and vice versa.",
+          "params": [
+            {
+              "name": "userPromotionId",
+              "description": "The unique ID for the user's participation in a promotion."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/telegram_users/{telegramUserId}/conversation_history/{conversationHistoryId}",
+        "definition": {
+          "entityName": "ConversationHistory",
+          "schema": {
+            "$ref": "#/backend/entities/ConversationHistory"
+          },
+          "description": "Stores the conversation history between a user and the bot. Path-based ownership simplifies security rules, allowing access only to the user and authorized personnel.",
+          "params": [
+            {
+              "name": "telegramUserId",
+              "description": "The unique ID of the Telegram user."
+            },
+            {
+              "name": "conversationHistoryId",
+              "description": "The unique ID for the conversation history entry."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support the Telegram bot's functionality, focusing on user management, promotions, and conversation history. It leverages path-based ownership for user-specific data and separates data with different security requirements into distinct collections. User data is stored under `/telegram_users/{telegramUserId}`. Promotions are stored in a flat `/promotions` collection, while user promotion participation records are stored under `/user_promotions/{userPromotionId}`. Conversation history is organized under `/telegram_users/{telegramUserId}/conversation_history/{conversationHistoryId}`. This structure avoids hierarchical authorization dependencies and enables simple, robust security rules. The separation of concerns (user data, promotions, conversation logs) improves debuggability and maintainability. Specifically, Authorization Independence is achieved through the use of path-based ownership for user-specific data.  Each path clearly defines its scope and authorization context.  This structure also readily supports list operations (QAPs) as each collection is homogeneous, eliminating the need for complex filtering logic in security rules."
+  }
+}

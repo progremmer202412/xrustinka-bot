@@ -1,0 +1,137 @@
+/**
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for a Telegram bot application.
+ * All user-generated data, such as profiles and conversation history, is private
+ * and accessible only by the user who created it. Data that is public, like
+ * promotions, is readable by anyone but can only be managed by a trusted backend process.
+ * The default security posture is to deny access unless explicitly granted.
+ *
+ * Data Structure:
+ * - /telegram_users/{telegramUserId}: Stores private user profiles.
+ * - /telegram_users/{telegramUserId}/conversation_history/{conversationHistoryId}:
+ *   Stores the private chat history for a specific user.
+ * - /promotions/{promotionId}: A globally readable collection of promotional events.
+ * - /user_promotions/{userPromotionId}: A collection linking users to promotions they
+ *   have entered. Each entry is private to the participating user.
+ *
+ * Key Security Decisions:
+ * - User Isolation: Users are strictly confined to their own data trees. Listing all
+ *   users in the `/telegram_users` collection is explicitly forbidden.
+ * - Read-Only Public Data: The `/promotions` collection is read-only for all clients.
+ *   This prevents tampering and assumes promotions are created and managed through the
+ *   Firebase Console or a secure backend server.
+ * - Private Participation: A user's participation in a promotion (`/user_promotions`)
+ *   is private. Users can create and read their own participation records but cannot see
+ *   others' records or modify their own after creation (e.g., to change win status).
+ *
+ * Denormalization for Authorization:
+ * - The `/user_promotions` documents contain a `telegramUserId` field. This allows
+ *   security rules to authorize access by checking this field directly, without
+ *   requiring slow and costly `get()` calls to other documents.
+ * - The `/telegram_users/{userId}` path parameter is used as the single source of truth
+ *   for authorizing access to a user's profile and their subcollections.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    //-------------------------------------------------------------------------
+    // Helper Functions
+    //-------------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the authenticated user's UID matches the provided userId.
+     * This is the cornerstone of the user-ownership model.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Ensures a document exists before an update or delete operation.
+     * Prevents operations on non-existent documents.
+     */
+    function isExistingDoc() {
+      return resource != null;
+    }
+
+    /**
+     * Combines ownership check with an existence check for destructive operations.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && isExistingDoc();
+    }
+
+    //-------------------------------------------------------------------------
+    // Collection Rules
+    //-------------------------------------------------------------------------
+
+    /**
+     * @description Manages Telegram user profiles.
+     * @path /telegram_users/{telegramUserId}
+     * @allow (create) An authenticated user creating their own profile document, where the document ID matches their UID.
+     * @deny (get) A user trying to read another user's profile.
+     * @principle Restricts access to a user's own data tree and enforces relational integrity.
+     */
+    match /telegram_users/{telegramUserId} {
+      allow get: if isOwner(telegramUserId);
+      allow list: if false;
+      allow create: if isOwner(telegramUserId) && request.resource.data.id == telegramUserId;
+      allow update: if isExistingOwner(telegramUserId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(telegramUserId);
+
+      /**
+       * @description Manages the conversation history for a specific Telegram user.
+       * @path /telegram_users/{telegramUserId}/conversation_history/{conversationHistoryId}
+       * @allow (create) The owner of the parent user document creating a new conversation message.
+       * @deny (list) An anonymous user or another user trying to list the conversation history.
+       * @principle Enforces inherited ownership from the parent document path.
+       */
+      match /conversation_history/{conversationHistoryId} {
+        allow get: if isOwner(telegramUserId);
+        allow list: if isOwner(telegramUserId);
+        allow create: if isOwner(telegramUserId) && request.resource.data.telegramUserId == telegramUserId;
+        allow update: if isExistingOwner(telegramUserId) && request.resource.data.telegramUserId == resource.data.telegramUserId;
+        allow delete: if isExistingOwner(telegramUserId);
+      }
+    }
+
+    /**
+     * @description Stores details about promotional events.
+     * @path /promotions/{promotionId}
+     * @allow (get, list) Any user, including unauthenticated users, can read promotion details.
+     * @deny (create, update, delete) Any client trying to modify promotions.
+     * @principle Provides public read access while securing write operations for backend-only management.
+     */
+    match /promotions/{promotionId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Links users to promotions they have entered.
+     * @path /user_promotions/{userPromotionId}
+     * @allow (create) A signed-in user creating an entry for themselves by setting `telegramUserId` to their own UID.
+     * @deny (get) A user trying to read another user's promotion entry.
+     * @deny (list) Listing this collection is disallowed to prevent data leakage.
+     * @principle Enforces document ownership for writes and reads based on a field inside the document.
+     */
+    match /user_promotions/{userPromotionId} {
+      allow get: if isSignedIn() && resource.data.telegramUserId == request.auth.uid;
+      allow list: if false;
+      allow create: if isSignedIn() && request.resource.data.telegramUserId == request.auth.uid;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
