@@ -1,3 +1,10 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-telegram",
+      "description": "Abstract representation of chat bubbles and network connections.",
+      "imageUrl": "https://images.unsplash.com/photo-1764839725082-c4a63b591949?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxhYnN0cmFjdCUyMGNvbW11bmljYXRpb258ZW58MHx8fHwxNzY1MDEzNDkzfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "abstract communication"
+    }
+  ]
 }
