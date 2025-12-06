@@ -1,4 +1,4 @@
-import { Bot, BrainCircuit, MessagesSquare, Database, Terminal } from "lucide-react";
+import { Bot, BrainCircuit, MessagesSquare, Database, Terminal, Gift } from "lucide-react";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,14 +17,14 @@ const features = [
     description: "Utilizes GenAI to analyze message context and conversation history, providing intelligent and relevant replies.",
   },
   {
-    icon: <Terminal className="h-8 w-8 text-primary" />,
-    title: "Command Handling",
-    description: "Parses and executes specific user commands like /start and /help for quick access to bot functionalities.",
+    icon: <Gift className="h-8 w-8 text-primary" />,
+    title: "Promocode Validation",
+    description: "Handles `/promocode` commands to validate codes against a database, checking for validity and previous usage.",
   },
   {
     icon: <Database className="h-8 w-8 text-primary" />,
-    title: "Persistent Conversation",
-    description: "Maintains a history of conversations to provide contextually aware responses in future interactions.",
+    title: "Firestore Integration",
+    description: "Securely stores user data, promotion details, and conversation history in a persistent Firestore database.",
   },
 ];
 
@@ -48,12 +48,12 @@ export default function Home() {
         <section className="container py-12 md:py-24 lg:py-32">
           <div className="grid gap-8 md:grid-cols-2 md:gap-16">
             <div className="flex flex-col justify-center space-y-4">
-              <Badge variant="outline" className="w-fit">Powered by GenAI</Badge>
+              <Badge variant="outline" className="w-fit">Powered by GenAI & Firebase</Badge>
               <h1 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl lg:text-6xl/none font-headline">
                 Your Intelligent Telegram Assistant
               </h1>
               <p className="max-w-[600px] text-muted-foreground md:text-xl">
-                An AI-powered bot that understands context, handles commands, and provides smart, helpful responses directly in Telegram.
+                An AI-powered bot that understands context, validates promocodes, and provides smart, helpful responses directly in Telegram.
               </p>
             </div>
             <div className="relative overflow-hidden rounded-lg">
@@ -125,7 +125,26 @@ export default function Home() {
               </div>
             </div>
             <div className="flex items-start space-x-4">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold">3</div>
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold">3</div>
+                <div>
+                    <h3 className="text-lg font-semibold">Set Up Firebase</h3>
+                    <p className="text-muted-foreground">
+                        This project is now connected to a Firebase project. You need to add some sample data to your Firestore database. Go to the Firebase Console, select your project, and in the Firestore Database section, create a collection called `promotions`.
+                    </p>
+                    <p className="text-muted-foreground mt-2">
+                        Add a document with the following fields:
+                    </p>
+                    <ul className="list-disc pl-5 mt-2 text-muted-foreground text-sm">
+                        <li>`promotionCode` (string): `WELCOME2024`</li>
+                        <li>`startDate` (timestamp): A date in the past</li>
+                        <li>`endDate` (timestamp): A date in the future</li>
+                        <li>`isActive` (boolean): `true`</li>
+                        <li>`prizeDescription` (string): `10% off your next purchase`</li>
+                    </ul>
+                </div>
+            </div>
+            <div className="flex items-start space-x-4">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold">4</div>
               <div>
                 <h3 className="text-lg font-semibold">Set Webhook</h3>
                 <p className="text-muted-foreground">
@@ -149,17 +168,17 @@ export default function Home() {
                 </p>
             </div>
             <div className="mx-auto max-w-md bg-card border rounded-lg shadow-lg p-4 space-y-4">
-                <ChatBubble message="Hi, can you tell me about the Roman Empire?" sender="user" />
-                <ChatBubble message="Of course! The Roman Empire was one of the most influential civilizations in history, lasting over a thousand years. It began in 27 BC with Augustus and is known for its engineering, law, and military might. What specific aspect are you interested in?" sender="bot" />
-                <ChatBubble message="What were the aqueducts?" sender="user" />
-                <ChatBubble message="Roman aqueducts were incredible feats of engineering used to transport water to cities and industrial sites. They were often miles long and relied on gravity. The Pont du Gard in France is a famous example." sender="bot" />
+                <ChatBubble message="/promocode WELCOME2024" sender="user" />
+                <ChatBubble message="Congratulations! You've successfully redeemed the code. Your prize: 10% off your next purchase" sender="bot" />
+                <ChatBubble message="/promocode WELCOME2024" sender="user" />
+                <ChatBubble message="You have already used this promotion code." sender="bot" />
             </div>
         </section>
       </main>
 
       <footer className="border-t">
         <div className="container py-6 text-center text-sm text-muted-foreground">
-          Built with Next.js and Genkit.
+          Built with Next.js, Firebase, and Genkit.
         </div>
       </footer>
     </div>

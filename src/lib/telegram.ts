@@ -1,11 +1,9 @@
 import { generateResponse } from "@/ai/flows/generate-response";
+import { validatePromocode } from "@/ai/flows/validate-promocode";
+import { getOrCreateUser, saveMessageToHistory, getHistoryFromFirestore } from './telegram-helpers';
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const API_URL = `https://api.telegram.org/bot${BOT_TOKEN}`;
-
-// A simple in-memory store for conversation history.
-// Note: This will reset on server restarts. For production, use a persistent database.
-const conversationHistory = new Map<number, string[]>();
 
 async function sendMessage(chatId: number, text: string) {
   if (!BOT_TOKEN) {
@@ -26,63 +24,81 @@ async function sendMessage(chatId: number, text: string) {
       }),
     });
     if (!response.ok) {
-      console.error("Failed to send message:", await response.json());
+        const errorBody = await response.json();
+        console.error("Failed to send message:", errorBody);
     }
   } catch (error) {
     console.error("Error sending message:", error);
   }
 }
 
-function getHistory(chatId: number): string {
-    const history = conversationHistory.get(chatId) || [];
-    // Keep only the last 10 messages to avoid oversized prompts
-    if (history.length > 10) {
-        history.splice(0, history.length - 10);
-    }
-    return history.join("\n");
-}
-
-function updateHistory(chatId: number, userMessage: string, botResponse: string) {
-    const history = conversationHistory.get(chatId) || [];
-    history.push(`User: ${userMessage}`);
-    history.push(`Bot: ${botResponse}`);
-    conversationHistory.set(chatId, history);
-}
-
 export async function handleMessage(message: any) {
-  if (!message || !message.text) {
+  if (!message || !message.text || !message.from) {
     return;
   }
 
   const chatId = message.chat.id;
   const text = message.text;
+  const telegramUser = await getOrCreateUser(message.from);
+  const telegramUserId = String(telegramUser.id);
+
+  // Save user message to history
+  await saveMessageToHistory(telegramUserId, text, true);
 
   if (text.startsWith("/start")) {
-    await sendMessage(
-      chatId,
-      "Welcome to the Telegram Assistant! I'm an AI-powered bot ready to help. Just send me a message!"
-    );
+    const responseText = "Welcome to the Telegram Assistant! I'm an AI-powered bot ready to help. To use a promocode, type `/promocode YOUR_CODE`.";
+    await sendMessage(chatId, responseText);
+    await saveMessageToHistory(telegramUserId, responseText, false);
     return;
   }
 
   if (text.startsWith("/help")) {
-    await sendMessage(
-      chatId,
-      "I can answer your questions based on our conversation. Here are the commands I understand:\n\n/start - Begin conversation\n/help - Show this help message\n/clear - Clear our conversation history"
-    );
+    const responseText = "I can answer your questions and validate promocodes. Here are the commands I understand:\n\n/start - Begin conversation\n/help - Show this help message\n/clear - Clear our conversation history (not yet implemented with DB)\n/promocode `<code>` - Redeem a promotion code";
+    await sendMessage(chatId, responseText);
+    await saveMessageToHistory(telegramUserId, responseText, false);
     return;
   }
 
-  if (text.startsWith("/clear")) {
-    conversationHistory.delete(chatId);
-    await sendMessage(
-      chatId,
-      "Our conversation history has been cleared."
-    );
+  if (text.startsWith("/promocode")) {
+    const parts = text.split(' ');
+    if (parts.length < 2 || !parts[1]) {
+        const responseText = "Please provide a promocode after the command. Example: `/promocode MYCODE123`";
+        await sendMessage(chatId, responseText);
+        await saveMessageToHistory(telegramUserId, responseText, false);
+        return;
+    }
+    const promocode = parts[1];
+
+    try {
+        await fetch(`${API_URL}/sendChatAction`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({chat_id: chatId, action: 'typing'}),
+        });
+
+        const validationResult = await validatePromocode({
+            promocode: promocode,
+            telegramUserId: telegramUserId
+        });
+
+        let responseText = validationResult.message;
+        if (validationResult.success && validationResult.prize) {
+            responseText += `\n\nYour prize: *${validationResult.prize}*`;
+        }
+
+        await sendMessage(chatId, responseText);
+        await saveMessageToHistory(telegramUserId, responseText, false);
+
+    } catch (error) {
+        console.error("Error validating promocode:", error);
+        const responseText = "I'm having trouble validating your code right now. Please try again later.";
+        await sendMessage(chatId, responseText);
+        await saveMessageToHistory(telegramUserId, responseText, false);
+    }
     return;
   }
 
-  // Generate AI response
+  // Default to AI response for any other message
   try {
     await fetch(`${API_URL}/sendChatAction`, {
       method: 'POST',
@@ -90,7 +106,7 @@ export async function handleMessage(message: any) {
       body: JSON.stringify({chat_id: chatId, action: 'typing'}),
     });
 
-    const conversationContext = getHistory(chatId);
+    const conversationContext = await getHistoryFromFirestore(telegramUserId);
     const aiResponse = await generateResponse({
         message: text,
         conversationHistory: conversationContext,
@@ -98,13 +114,17 @@ export async function handleMessage(message: any) {
     
     if (aiResponse.response) {
       await sendMessage(chatId, aiResponse.response);
-      updateHistory(chatId, text, aiResponse.response);
+      await saveMessageToHistory(telegramUserId, aiResponse.response, false);
     } else {
-      await sendMessage(chatId, "I'm sorry, I couldn't generate a response. Please try again.");
+      const responseText = "I'm sorry, I couldn't generate a response. Please try again.";
+      await sendMessage(chatId, responseText);
+      await saveMessageToHistory(telegramUserId, responseText, false);
     }
 
   } catch (error) {
     console.error("Error generating AI response:", error);
-    await sendMessage(chatId, "I'm having trouble thinking right now. Please try again later.");
+    const responseText = "I'm having trouble thinking right now. Please try again later.";
+    await sendMessage(chatId, responseText);
+    await saveMessageToHistory(telegramUserId, responseText, false);
   }
 }
